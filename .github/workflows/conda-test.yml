@@ -1,0 +1,40 @@
+name: conda-forge test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: conda-incubator/setup-miniconda@v4
+        with:
+          miniforge-version: latest
+          activate-environment: probe
+
+      - name: Install the test packages
+        run: |
+          conda install -y -n probe --override-channels -c conda-forge python=3.14.11 lxml=6.2.1 pip
+          conda create -y -n other --override-channels -c conda-forge libiconv=1.17
+          python -m pip install nuitka==4.4.4 pefile==2024.8.26 python-docx==1.2.0 python-pptx==1.0.2 Pillow==12.3.0
+
+      - name: Build and test
+        run: |
+          export ICONV_OTHER="$(cygpath -w "$CONDA_PREFIX/../other/Library/bin/iconv.dll")"
+          python probe.py ci
+
+      - name: Save the report and documents
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results
+          path: results/
